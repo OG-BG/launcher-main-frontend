@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>OG:BG LITE</title>
+  <!-- 
+    <link rel="stylesheet" href="//fonts.googleapis.com/css?family=Roboto:400,500,100|Teko:100,400,300,700|Oswald:400,500,700|Noto+Sans+JP:400,700,900&amp;subset=cyrillic,cyrillic-ext,latin-ext">
+    
+    <script src="https://code.jquery.com/jquery-3.3.1.min.js"></script>
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+            new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+        j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+        'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+    })(window,document,'script','dataLayer','GTM-WHWTBZX');</script> -->
+  <link href="assets/css/launcher.css?hash=c6af275e29fd2c6644cf" rel="stylesheet">
+</head>
+
+<body>
+  <!--
+  <noscript>
+    <iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WHWTBZX"  height="0" width="0" style="display:none;visibility:hidden"></iframe>
+  </noscript> -->
+
+  <div id="app"></div>
+
+
+
+  <script>
+    var launcher_object = null;
+
+    function getBackendUrl() {
+      if (window._launcher_object_ && typeof window._launcher_object_.getServerUrl === 'function') {
+        return window._launcher_object_.getServerUrl();
+      }
+      if (window.launcher_object && typeof window.launcher_object.getServerUrl === 'function') {
+        return window.launcher_object.getServerUrl();
+      }
+      if (window.launcher && typeof window.launcher.getServerUrl === 'function') {
+        return window.launcher.getServerUrl();
+      }
+      return "http://217.199.220.41:3001"; // fallback
+    }
+
+    window.bindLauncherAsync().then(function (obj) {
+      if (!obj) {
+        console.log("No CEF objects detected");
+        return;
+      }
+      launcher_object = obj;
+    });
+  </script>
+  <script type="text/javascript">
+    (function () {
+      var un = '';
+      try {
+        var m = window.location.hash.match(/[#&]u=([^&]*)/);
+        if (m && m[1]) {
+          un = decodeURIComponent(m[1]);
+          window.__ACCOUNT_USERNAME = un;
+          try { window.sessionStorage.setItem('ogbg_username', un); } catch (e) { }
+          try { window.localStorage.setItem('ogbg_username', un); } catch (e) { }
+        } else {
+          un = window.sessionStorage.getItem('ogbg_username') || window.localStorage.getItem('ogbg_username') || '';
+          window.__ACCOUNT_USERNAME = un;
+        }
+      } catch (e) { }
+      try { window.location.hash = ""; } catch (e) { }
+
+      // Intercept XHR to inject the accountid header for backend requests
+      var origOpen = XMLHttpRequest.prototype.open;
+      XMLHttpRequest.prototype.open = function () {
+        this.addEventListener('readystatechange', function () {
+          if (this.readyState === 1 && un) {
+            try { this.setRequestHeader('accountid', un); } catch (e) { }
+          }
+        });
+        return origOpen.apply(this, arguments);
+      };
+    })();
+  </script>
+  <!-- 
+    <script async src="https://www.googletagmanager.com/gtag/js?id=UA-125508473-2"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag()
+      {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+      gtag('config', 'UA-125508473-2');
+    </script> -->
+  <script type="text/javascript">
+    try {
+      var xhr = new XMLHttpRequest();
+      // Synchronous request to block execution until banners are loaded
+      xhr.open('GET', 'http://217.199.220.41:3001/api/admin/launcher/content', false);
+      xhr.send(null);
+      if (xhr.status === 200) {
+        var data = JSON.parse(xhr.responseText);
+        if (data.banners && data.banners.length > 0) {
+          window.__OGBG_BANNERS = data.banners.map(function(b) {
+            return {
+              bannerId: "banner_" + b.id,
+              link: b.link || "https://ogbattlegrounds.ru/",
+              text: b.title,
+              imageUrl: b.image_url.startsWith('http') ? b.image_url : "http://217.199.220.41:3001" + b.image_url,
+              region: [{ regionKey: "ALL", publicStartTimeStamp: 1700000000000, publicEndTimeStamp: 2000000000000 }]
+            };
+          });
+        }
+      }
+    } catch(e) {
+      console.error("Failed to load banners from API", e);
+    }
+  </script>
+  
+  
+  <script type="text/javascript" src="assets/js/launcher.js"></script>
+  <script type="text/javascript">
+    (function () {
+      var downloadUrl = "";
+      if (window.launcher_object && typeof window.launcher_object.getClientDownloadUrl === 'function') {
+        downloadUrl = window.launcher_object.getClientDownloadUrl();
+      }
+      if (!downloadUrl) {
+        downloadUrl = getBackendUrl() + "/api/download/Client.zip";
+      }
+      var manifestUrl = getBackendUrl() + "/api/client_manifest.json";
+      function initClientController() {
+        if (!window.launcher_object) return;
+        var obj = window.launcher_object;
+        var isInstalling = false;
+        
+        window.remoteClientVersion = null;
+        function fetchRemoteVersion() {
+          try {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', getBackendUrl() + '/api/launcher/client_version', true);
+            xhr.onreadystatechange = function() {
+              if (xhr.readyState === 4 && xhr.status === 200) {
+                var data = JSON.parse(xhr.responseText);
+                if (data.version) window.remoteClientVersion = data.version;
+              }
+            };
+            xhr.send();
+          } catch(e) {}
+        }
+        fetchRemoteVersion();
+        setInterval(fetchRemoteVersion, 10000);
+
+        function updateNotice(text, noticeBtn) {
+          var noticeEl = document.getElementById('ogbg-status-notice');
+          if (!noticeEl && noticeBtn && noticeBtn.parentNode) {
+            noticeEl = document.createElement('div');
+            noticeEl.id = 'ogbg-status-notice';
+            noticeEl.style.cssText = 'font-size: 14px; font-weight: 600; color: #f5a300; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; text-shadow: 0 1px 3px rgba(0,0,0,0.9); text-align: center; width: 100%;';
+            noticeBtn.parentNode.insertBefore(noticeEl, noticeBtn);
+          }
+          if (noticeEl) {
+            noticeEl.innerText = text || '';
+            noticeEl.style.display = text ? 'block' : 'none';
+          }
+        }
+
+        function getActionButton() {
+          var btns = document.querySelectorAll('.btn-play, .btn-start, .btn-launch, button[class*="btn-play"], button[class*="Mainbtn"], button[class*="PlayButton"]');
+          for (var i = 0; i < btns.length; i++) {
+            var b = btns[i];
+            var txt = (b.innerText || '').trim().toUpperCase();
+            if (b.id === 'btn-check-repair') continue;
+            if (txt === 'INSTALL' || txt === 'START' || txt === 'UPDATE' || txt.indexOf('CANCEL') === 0 || txt.indexOf('%') !== -1 || b.className.indexOf('btn-play') !== -1 || b.className.indexOf('PlayButton') !== -1 || b.className.indexOf('Mainbtn') !== -1) {
+              return b;
+            }
+          }
+          var appBtns = document.querySelectorAll('#app button');
+          for (var i = 0; i < appBtns.length; i++) {
+            var b = appBtns[i];
+            if (b.className.indexOf('xbtn') !== -1 || b.className.indexOf('close') !== -1 || b.className.indexOf('repair') !== -1 || b.id === 'btn-check-repair') continue;
+            var txt = (b.innerText || '').trim().toUpperCase();
+            if (txt === 'INSTALL' || txt === 'START' || txt === 'UPDATE' || txt.indexOf('CANCEL') === 0 || txt.indexOf('%') !== -1) {
+              return b;
+            }
+          }
+          return null;
+        }
+
+        // Global capture listener for the main action button
+        document.addEventListener('click', function (e) {
+          var actionButton = getActionButton();
+          var target = e.target;
+          var isActionButton = false;
+          
+          if (window.launcher_object && window.launcher_object.nativePrint) {
+            window.launcher_object.nativePrint("[HTML Click] Clicked: <" + target.tagName + "> class: '" + target.className + "' id: '" + target.id + "' | actionButton: " + (actionButton ? ("<" + actionButton.tagName + "> class: '" + actionButton.className + "' id: '" + actionButton.id + "'") : "null"));
+          }
+
+          if (actionButton) {
+            var temp = target;
+            while (temp) {
+              if (temp === actionButton) {
+                isActionButton = true;
+                break;
+              }
+              temp = temp.parentNode;
+            }
+          }
+
+          if (isActionButton) {
+            var rawProgress = obj.getInstallProgress ? obj.getInstallProgress() : "{}";
+            var jsonStr = (typeof rawProgress === "string") ? rawProgress : "{}";
+            var progress = {};
+            try { progress = JSON.parse(jsonStr); } catch (err) { }
+
+            if (progress.installing || isInstalling) {
+              // Clicking while downloading -> CANCEL
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              if (obj.cancelClientInstall) obj.cancelClientInstall();
+              isInstalling = false;
+              // Reset visual state will be handled by the sync loop
+              return false;
+            } else if (!progress.installed) {
+              // Clicking while uninstalled -> INSTALL
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              isInstalling = true;
+              if (obj.startClientInstall) obj.startClientInstall(downloadUrl);
+              return false;
+            } else {
+              // Clicking while installed -> START / LAUNCH GAME
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              if (obj.executeGame) obj.executeGame();
+              return false;
+            }
+          }
+        }, true);
+
+        // UI state sync loop (runs every 200ms)
+        var lastStatus = "";
+        setInterval(function () {
+          var btn = getActionButton();
+          if (!btn) return;
+
+          var res = obj.getInstallProgress ? obj.getInstallProgress() : "{}";
+          Promise.resolve(res).then(function (jsonStr) {
+            var progress = {};
+            try { progress = JSON.parse(jsonStr || "{}"); } catch (err) { }
+
+            var repairProgress = {};
+            if (obj.getRepairProgress) {
+              try { repairProgress = JSON.parse(obj.getRepairProgress()); } catch (err) { }
+            }
+            var isRepairing = repairProgress.repairing === true;
+
+            var isDownloading = progress.installing === true;
+            if (isDownloading || isRepairing) window.localStorage.setItem('was_installing', 'true');
+            var isClientInstalled = progress.installed === true;
+            var isRunning = obj.isGameRunning ? obj.isGameRunning() : 0;
+
+            if (isRepairing) {
+              isInstalling = true; // prevent clicks from starting normal install
+              var pct = Math.round(repairProgress.percent || 0);
+
+              btn.innerText = "CANCEL (" + pct + "%)";
+              btn.style.backgroundColor = "#e63946";
+              btn.style.color = "#ffffff";
+              btn.disabled = false;
+
+              if (lastStatus !== "PATCHING") {
+                lastStatus = "PATCHING";
+                document.dispatchEvent(new CustomEvent("CEF:CHANGE_STATUS", { detail: "PATCHING" }));
+              }
+              document.dispatchEvent(new CustomEvent("CEF:UPDATE_DOWNLOAD_PROGRESS", {
+                detail: {
+                  downloadedSize: repairProgress.checked,
+                  totalDownloadSize: repairProgress.total,
+                  currentFile: repairProgress.status || "Repairing...",
+                  currentFileCount: repairProgress.checked,
+                  totalFileCount: repairProgress.total,
+                  downloadSpeed: 0,
+                  fileCurrentSize: repairProgress.checked,
+                  fileFullSize: repairProgress.total
+                }
+              }));
+            } else if (isDownloading) {
+              isInstalling = true;
+              var pct = Math.round(progress.percent || 0);
+              var downloadedKb = Math.round((progress.downloadedBytes || 0) / 1024);
+              var totalKb = Math.round((progress.totalBytes || 2512117545) / 1024);
+              var speedKb = Math.round((progress.speedBps || 0) / 1024);
+
+              btn.innerText = "CANCEL (" + pct + "%)";
+              btn.style.backgroundColor = "#e63946";
+              btn.style.color = "#ffffff";
+              btn.disabled = false;
+
+              if (lastStatus !== "PATCHING") {
+                lastStatus = "PATCHING";
+                document.dispatchEvent(new CustomEvent("CEF:CHANGE_STATUS", { detail: "PATCHING" }));
+              }
+              document.dispatchEvent(new CustomEvent("CEF:UPDATE_DOWNLOAD_PROGRESS", {
+                detail: {
+                  downloadedSize: downloadedKb,
+                  totalDownloadSize: totalKb > 0 ? totalKb : 2500000,
+                  currentFile: "Client.zip",
+                  currentFileCount: 1,
+                  totalFileCount: 1,
+                  downloadSpeed: speedKb,
+                  fileCurrentSize: downloadedKb,
+                  fileFullSize: totalKb > 0 ? totalKb : 2500000
+                }
+              }));
+            } else if (isRunning) {
+              isInstalling = false;
+              btn.innerText = "RUNNING...";
+              btn.disabled = true;
+              btn.style.backgroundColor = "";
+              btn.style.color = "";
+
+              if (lastStatus !== "START_GAME") {
+                lastStatus = "START_GAME";
+                document.dispatchEvent(new CustomEvent("CEF:CHANGE_STATUS", { detail: "START_GAME" }));
+              }
+            } else if (!isClientInstalled) {
+              isInstalling = false;
+              btn.innerText = "INSTALL";
+              btn.disabled = false;
+              btn.style.backgroundColor = "";
+              btn.style.color = "";
+
+              if (lastStatus !== "INSTALL") {
+                lastStatus = "INSTALL";
+                document.dispatchEvent(new CustomEvent("CEF:CHANGE_STATUS", { detail: "INSTALL" }));
+              }
+            } else {
+              isInstalling = false;
+              btn.innerText = "START";
+              btn.disabled = false;
+              btn.style.backgroundColor = "";
+              btn.style.color = "";
+
+              if (lastStatus !== "START_GAME") {
+                lastStatus = "START_GAME";
+                document.dispatchEvent(new CustomEvent("CEF:CHANGE_STATUS", { detail: "START_GAME" }));
+              }
+            }
+          });
+        }, 200);
+
+      }
+
+      if (window.bindLauncherAsync) {
+        window.bindLauncherAsync().then(function (obj) {
+          if (obj) {
+            window.launcher_object = obj;
+            initClientController();
+          }
+        });
+      }
+    })();
+  </script>
+
+</body>
+
+</html>

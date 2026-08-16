@@ -1,0 +1,41 @@
+[
+    {
+        "bannerId": "banner_001",
+        "link": "https://ogbattlegrounds.com/",
+        "text": "OG BATTLEGROUNDS\\nJoin the fight now!",
+        "imageUrl": "assets/img/banner_1.png",
+        "region": [
+            {
+                "regionKey": "ALL",
+                "publicStartTimeStamp": 1700000000000,
+                "publicEndTimeStamp": 2000000000000
+            }
+        ]
+    },
+    {
+        "bannerId": "banner_002",
+        "link": "https://ogbattlegrounds.com/",
+        "text": "NEW SEASON\\nUpdated weapons & gear",
+        "imageUrl": "assets/img/banner_2.png",
+        "region": [
+            {
+                "regionKey": "ALL",
+                "publicStartTimeStamp": 1700000000000,
+                "publicEndTimeStamp": 2000000000000
+            }
+        ]
+    },
+    {
+        "bannerId": "banner_003",
+        "link": "https://ogbattlegrounds.com/",
+        "text": "PLAY FREE\\nBattle Royale awaits",
+        "imageUrl": "assets/img/banner_3.png",
+        "region": [
+            {
+                "regionKey": "ALL",
+                "publicStartTimeStamp": 1700000000000,
+                "publicEndTimeStamp": 2000000000000
+            }
+        ]
+    }
+]
